@@ -4,14 +4,16 @@
 import os
 import random
 import re
+import threading
 import nltk
+from flask import Flask
 from sklearn.svm import LinearSVC
 from sklearn.feature_extraction.text import TfidfVectorizer
 from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 # ============================================================
-# 1. КОНФИГУРАЦИЯ БОТА
+# 1. КОНФИГУРАЦИЯ БОТА (ваш существующий код)
 # ============================================================
 
 BOT_CONFIG = {
@@ -97,7 +99,7 @@ BOT_CONFIG = {
         'talk_news': {
             'examples': ['что нового', 'новости', 'расскажи новости', 'что случилось в мире'],
             'responses': ['Новости сейчас разные, но главное – мы ремонтируем компьютеры! Хотите узнать цены?',
-                          'В мире много событий, а у нас – скидка 20% на диагностику. Интересно?',
+                          'В мире много событий, а у нас – скидка 20% на диагностику. Интересует?',
                           'Я больше разбираюсь в ремонте ПК, чем в новостях. Расскажите о проблеме с компьютером.'],
             'theme_gen': 'general_talk'
         },
@@ -283,10 +285,20 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(answer, reply_markup=get_main_keyboard())
 
 # ============================================================
-# 5. ЗАПУСК
+# 5. ЗАПУСК БОТА В ПОТОКЕ И FLASK-СЕРВЕР
 # ============================================================
 
-def main():
+flask_app = Flask(__name__)
+
+@flask_app.route('/')
+def hello():
+    return "Бот работает!"
+
+@flask_app.route('/health')
+def health():
+    return "OK", 200
+
+def run_telegram_bot():
     token = os.environ.get('TELEGRAM_TOKEN')
     if not token:
         print("Ошибка: переменная TELEGRAM_TOKEN не установлена")
@@ -295,8 +307,13 @@ def main():
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-    print("Бот запущен и работает...")
+    print("Telegram-бот запущен и работает...")
     application.run_polling()
 
 if __name__ == '__main__':
-    main()
+    # Запускаем Telegram-бота в отдельном потоке
+    bot_thread = threading.Thread(target=run_telegram_bot, daemon=True)
+    bot_thread.start()
+    # Запускаем Flask-сервер (необходим для Render)
+    port = int(os.environ.get('PORT', 5000))
+    flask_app.run(host='0.0.0.0', port=port)
