@@ -4,7 +4,6 @@
 import os
 import random
 import re
-import asyncio
 import threading
 import nltk
 from flask import Flask
@@ -14,7 +13,7 @@ from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 # ============================================================
-# 1. КОНФИГУРАЦИЯ БОТА (ваш существующий код)
+# 1. КОНФИГУРАЦИЯ БОТА (полная версия)
 # ============================================================
 
 BOT_CONFIG = {
@@ -286,7 +285,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(answer, reply_markup=get_main_keyboard())
 
 # ============================================================
-# 5. ЗАПУСК ВЕБ-СЕРВЕРА И БОТА (исправленный)
+# 5. ЗАПУСК (бот в основном потоке, Flask в фоновом)
 # ============================================================
 
 flask_app = Flask(__name__)
@@ -296,30 +295,31 @@ flask_app = Flask(__name__)
 def health():
     return "OK", 200
 
-def run_bot():
-    """Запуск бота в отдельном потоке с собственным циклом asyncio"""
-    token = os.environ.get('TELEGRAM_TOKEN')
-    if not token:
-        print("Ошибка: переменная TELEGRAM_TOKEN не установлена")
-        return
-    # Создаём новый цикл событий для этого потока
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    
-    application = Application.builder().token(token).build()
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("help", help_command))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-    
-    print("Telegram-бот запущен и работает...")
-    application.run_polling()
-
 def run_flask():
     port = int(os.environ.get('PORT', 5000))
     flask_app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False)
 
+def main():
+    token = os.environ.get('TELEGRAM_TOKEN')
+    if not token:
+        print("Ошибка: переменная TELEGRAM_TOKEN не установлена")
+        return
+
+    # Запускаем Flask в фоновом потоке
+    flask_thread = threading.Thread(target=run_flask, daemon=True)
+    flask_thread.start()
+
+    # Запускаем бота в основном потоке
+    application = Application.builder().token(token).build()
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    print("Telegram-бот запущен и работает...")
+    application.run_polling()
+
 if __name__ == '__main__':
-    # Запускаем Flask в основном потоке, а бота – в фоновом
-    bot_thread = threading.Thread(target=run_bot, daemon=True)
-    bot_thread.start()
-    run_flask()
+    main()
+
+
+
+
