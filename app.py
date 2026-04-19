@@ -13,7 +13,7 @@ from telegram import Update, ReplyKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 # ============================================================
-# 1. КОНФИГУРАЦИЯ БОТА (ваш существующий код)
+# 1. КОНФИГУРАЦИЯ БОТА (ПОЛНАЯ)
 # ============================================================
 
 BOT_CONFIG = {
@@ -72,8 +72,7 @@ BOT_CONFIG = {
         },
         'no_thanks': {
             'examples': ['нет', 'не надо', 'отказываюсь', 'потом', 'не нужно'],
-            'responses': [
-                'Хорошо. Если надумаете – обращайтесь. У нас также есть бесплатная консультация по телефону.'],
+            'responses': ['Хорошо. Если надумаете – обращайтесь. У нас также есть бесплатная консультация по телефону.'],
             'theme_app': ['repair_offer', 'greeting']
         },
         'phone_number': {
@@ -311,9 +310,7 @@ def run_telegram_bot():
     application.run_polling()
 
 if __name__ == '__main__':
-    # Запускаем Telegram-бота в отдельном потоке
     bot_thread = threading.Thread(target=run_telegram_bot, daemon=True)
     bot_thread.start()
-    # Запускаем Flask-сервер (необходим для Render)
     port = int(os.environ.get('PORT', 5000))
     flask_app.run(host='0.0.0.0', port=port)
